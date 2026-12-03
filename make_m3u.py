@@ -3,8 +3,8 @@ import cloudscraper
 
 BASE_URL = "https://bdixbd.net"
 LIST_URL = f"{BASE_URL}/watch/list"
-OUTPUT_FILE = "bdixbd_playlist.m3u"
-DEVICE_ID = "web-python01"
+OUTPUT_FILE = "bdixbd_720_playlist.m3u"
+DEVICE_ID = "web-hhwpfe3f"
 GROUP_PREFIX = "EasyISP24"
 
 scraper = cloudscraper.create_scraper()
@@ -21,7 +21,7 @@ def build_playlist():
 
     token = data.get("token", "")
     channels = data.get("channels", [])
-    print(f"Site: {data.get('name')} | Channels found: {len(channels)} | Token: {bool(token)}")
+    print(f"Total channels in list: {len(channels)}")
 
     entries = []
     for ch in channels:
@@ -35,10 +35,21 @@ def build_playlist():
         if not ch_id or not name:
             continue
 
-        query = {"device": DEVICE_ID}
+        query = {"device": DEVICE_ID, "web": "1"}
         if token:
             query["token"] = token
-        stream_url = f"{BASE_URL}/play/{ch_id}/web.m3u8?{urlencode(query)}"
+
+        stream_url = f"{BASE_URL}/play/{ch_id}/720/index.m3u8?{urlencode(query)}"
+
+        # প্রতিটি চ্যানেলের 720/index.m3u8 আলাদাভাবে যাচাই
+        try:
+            check = scraper.get(stream_url, timeout=10)
+            if check.status_code != 200 or "#EXTM3U" not in check.text:
+                print(f"Skip {name} ({ch_id}) -> status {check.status_code}")
+                continue
+        except Exception as e:
+            print(f"Error {name} ({ch_id}) -> {e}")
+            continue
 
         extinf = (
             f'#EXTINF:-1 tvg-id="{ch_id}" tvg-name="{name}" '
@@ -50,7 +61,7 @@ def build_playlist():
         f.write("#EXTM3U\n")
         f.writelines(entries)
 
-    print(f"Saved {len(entries)} channels to {OUTPUT_FILE}")
+    print(f"Saved {len(entries)} working channels to {OUTPUT_FILE}")
 
 
 if __name__ == "__main__":
